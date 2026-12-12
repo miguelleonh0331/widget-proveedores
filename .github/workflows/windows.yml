@@ -1,0 +1,46 @@
+# Compila el widget en una máquina Windows de GitHub en cada push a main:
+# pasa las pruebas, compila en release y deja el .exe como artefacto.
+# Con una etiqueta v* (git tag v1.0.0 && git push --tags) además publica
+# una Release con el .exe.
+name: Compilar para Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # solo para crear la Release al etiquetar
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de compilación
+        uses: Swatinem/rust-cache@v2
+
+      - name: Pruebas
+        run: cargo test --release
+
+      - name: Compilar
+        run: cargo build --release
+
+      - name: Guardar el .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: uso-widget-windows
+          path: target/release/uso-widget.exe
+          if-no-files-found: error
+
+      - name: Publicar la versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/uso-widget.exe
